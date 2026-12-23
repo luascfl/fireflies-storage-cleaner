@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fireflies - Apagar reuniões do meu armazenamento
 // @namespace    luascfl
-// @version      1.1.0
+// @version      1.2.0
 // @description  Lista as reuniões que você hospeda ou organiza no Fireflies, mostra a contagem e apaga uma a uma após confirmação, respeitando o limite de 10 exclusões por minuto da API.
 // @match        https://app.fireflies.ai/*
 // @grant        GM_setValue
@@ -53,7 +53,7 @@
   }
 
   async function listarMinhas(apiKey) {
-    const me = await gql(apiKey, 'query { user { email name } }');
+    const me = await gql(apiKey, 'query { user { email name minutes_consumed num_transcripts } users { email name minutes_consumed num_transcripts } }');
     const meuEmail = (me.user.email || '').toLowerCase();
     const todas = [];
     let skip = 0;
@@ -75,7 +75,9 @@
         (t.host_email || '').toLowerCase() === meuEmail ||
         (t.organizer_email || '').toLowerCase() === meuEmail
     );
-    return { meuEmail, total: todas.length, minhas };
+    const equipe = me.users || [];
+    const minutosEquipe = Math.round(equipe.reduce((soma, u) => soma + (u.minutes_consumed || 0), 0));
+    return { meuEmail, total: todas.length, minhas, minutosConsumidos: me.user.minutes_consumed, numTranscripts: me.user.num_transcripts, equipe, minutosEquipe };
   }
 
   async function apagarTodas() {
@@ -90,7 +92,7 @@
       return;
     }
 
-    const { meuEmail, total, minhas } = info;
+    const { meuEmail, total, minhas, minutosConsumidos, minutosEquipe, equipe } = info;
     console.log('[Fireflies] conta', meuEmail, 'visíveis', total, 'minhas', minhas.length);
     console.table(minhas.map((t) => ({ titulo: t.title, data: t.date, host: t.host_email })));
 
@@ -108,6 +110,7 @@
         (acima === null
           ? 'Não achei na tela quantos minutos estão acima do limite. Abra Settings, Account para o script ler esse número.\n'
           : 'Na tela: ' + acima + ' minutos acima do limite, ou seja, cerca de ' + usado + ' minutos usados.\n') +
+        'API: você consumiu ' + Math.round(minutosConsumidos || 0) + ' minutos. Equipe (' + equipe.length + ' membros): ' + minutosEquipe + ' minutos consumidos.\n' +
         'Suas reuniões: ' + minhas.length + ' reuniões, cerca de ' + meusMinutos + ' minutos (host ou organizador: ' + meuEmail + '), de ' + total + ' visíveis.\n\n' +
         'Apagar TODAS as suas para zerar a sua parte do armazenamento? Isso é permanente.\n' +
         'Leva cerca de ' + minutos + ' min pelo limite da API. A lista completa está no console (F12).'
