@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fireflies - Apagar reuniões do meu armazenamento
 // @namespace    luascfl
-// @version      1.8.0
+// @version      1.9.0
 // @description  Lista as reuniões que você hospeda ou organiza no Fireflies, mostra a contagem e apaga uma a uma após confirmação, respeitando o limite de 10 exclusões por minuto da API.
 // @match        https://app.fireflies.ai/*
 // @grant        GM_setValue
@@ -39,6 +39,7 @@
       label.style.cssText = 'font-size:13px;margin-bottom:8px;white-space:pre-wrap';
       const input = document.createElement('input');
       input.type = tipo || 'text';
+      if (titulo === 'Minutos acima do limite') input.value = '113';
       input.style.cssText = 'width:100%;box-sizing:border-box;padding:10px;border:1px solid #ccc;border-radius:8px;margin-bottom:12px';
       const linha = document.createElement('div');
       linha.style.cssText = 'display:flex;gap:8px;justify-content:flex-end';
@@ -172,10 +173,17 @@
     }
 
     const meusMinutos = Math.round(minhas.reduce((soma, t) => soma + (t.duration || 0), 0));
-    const acima = minutosAcimaDoLimiteNaTela();
+    let acima = minutosAcimaDoLimiteNaTela();
     if (acima === null) {
-      await mostrarMensagem('Fireflies', 'Abra Settings, Account, onde aparece quantos minutos estão acima do limite, e clique no botão de novo. Assim o script apaga só o necessário e não mexe em reunião que não está pesando no armazenamento.');
-      return;
+      const digitado = await pedirTexto(
+        'Minutos acima do limite',
+        'Não achei esse número nesta tela. Ele aparece em Settings, Account. Digite quantos minutos estão acima do limite. Na última conferência eram 113.'
+      );
+      acima = parseInt(digitado, 10);
+      if (!Number.isFinite(acima) || acima < 0) {
+        await mostrarMensagem('Fireflies', 'Cancelado. Nada foi apagado.');
+        return;
+      }
     }
     const alvo = LIMITE_FREE_MIN + acima;
     const ordenadas = [...minhas].sort((a, b) => new Date(a.date) - new Date(b.date));
