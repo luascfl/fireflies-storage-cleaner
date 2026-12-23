@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fireflies - Apagar reuniões do meu armazenamento
 // @namespace    luascfl
-// @version      2.1.1
+// @version      2.1.2
 // @description  Lista as reuniões que você hospeda ou organiza no Fireflies, mostra a contagem e apaga uma a uma após confirmação, respeitando o limite de 10 exclusões por minuto da API.
 // @match        https://app.fireflies.ai/*
 // @grant        GM_setValue
@@ -229,7 +229,7 @@
     }
     LIMITE_FREE_MIN = limite;
     let acima = Math.max(0, usado - limite);
-    const alvo = LIMITE_FREE_MIN + acima;
+    const alvo = usado;
     const ordenadas = [...minhas].sort((a, b) => new Date(a.date) - new Date(b.date));
     const selecionadas = [];
     let somaSelecionadas = 0;
