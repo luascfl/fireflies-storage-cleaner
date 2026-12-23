@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fireflies - Apagar reuniões do meu armazenamento
 // @namespace    luascfl
-// @version      1.0.0
+// @version      1.1.0
 // @description  Lista as reuniões que você hospeda ou organiza no Fireflies, mostra a contagem e apaga uma a uma após confirmação, respeitando o limite de 10 exclusões por minuto da API.
 // @match        https://app.fireflies.ai/*
 // @grant        GM_setValue
@@ -16,6 +16,14 @@
 
   const API = 'https://api.fireflies.ai/graphql';
   const DELAY_MS = 6500; // deleteTranscript: limite de 10 por minuto
+  const LIMITE_FREE_MIN = 400; // plano Free: 400 minutos de armazenamento por equipe
+
+  function minutosAcimaDoLimiteNaTela() {
+    const texto = document.body ? document.body.innerText : '';
+    const m = texto.match(/(\d+(?:[.,]\d+)?)\s*mins?\s+above plan limit/i) ||
+      texto.match(/(\d+(?:[.,]\d+)?)\s*min(?:utos)?\s+acima do limite/i);
+    return m ? parseFloat(m[1].replace(',', '.')) : null;
+  }
 
   async function gql(apiKey, query, variables) {
     const res = await fetch(API, {
@@ -91,10 +99,17 @@
       return;
     }
 
+    const meusMinutos = Math.round(minhas.reduce((soma, t) => soma + (t.duration || 0), 0));
+    const acima = minutosAcimaDoLimiteNaTela();
+    const usado = acima === null ? null : LIMITE_FREE_MIN + acima;
     const minutos = Math.ceil((minhas.length * DELAY_MS) / 60000);
     const ok = confirm(
-      'Foram encontradas ' + minhas.length + ' reuniões suas (host ou organizador: ' + meuEmail + '), de ' + total + ' visíveis.\n\n' +
-        'Apagar TODAS elas? Isso é permanente e libera o armazenamento.\n' +
+      'Plano Free: ' + LIMITE_FREE_MIN + ' minutos de armazenamento por equipe.\n' +
+        (acima === null
+          ? 'Não achei na tela quantos minutos estão acima do limite. Abra Settings, Account para o script ler esse número.\n'
+          : 'Na tela: ' + acima + ' minutos acima do limite, ou seja, cerca de ' + usado + ' minutos usados.\n') +
+        'Suas reuniões: ' + minhas.length + ' reuniões, cerca de ' + meusMinutos + ' minutos (host ou organizador: ' + meuEmail + '), de ' + total + ' visíveis.\n\n' +
+        'Apagar TODAS as suas para zerar a sua parte do armazenamento? Isso é permanente.\n' +
         'Leva cerca de ' + minutos + ' min pelo limite da API. A lista completa está no console (F12).'
     );
     if (!ok) return;
@@ -127,8 +142,15 @@
       await new Promise((r) => setTimeout(r, DELAY_MS));
     }
 
+    let restantes = null;
+    try {
+      restantes = (await listarMinhas(apiKey)).minhas.length;
+    } catch (e) {
+      console.warn('[Fireflies] não consegui conferir o restante', e.message);
+    }
     alert(
       'Pronto. Apagadas: ' + apagadas + ' de ' + minhas.length +
+        (restantes === null ? '' : '\nReuniões suas restantes: ' + restantes + (restantes === 0 ? ' (sua parte do armazenamento zerada)' : '')) +
         (falhas.length ? '\nFalhas: ' + falhas.length + ' (detalhes no console)' : '') +
         '\nRecarregue a página para conferir o armazenamento.'
     );
