@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fireflies - Apagar reuniões do meu armazenamento
 // @namespace    luascfl
-// @version      2.1.0
+// @version      2.1.1
 // @description  Lista as reuniões que você hospeda ou organiza no Fireflies, mostra a contagem e apaga uma a uma após confirmação, respeitando o limite de 10 exclusões por minuto da API.
 // @match        https://app.fireflies.ai/*
 // @grant        GM_setValue
@@ -16,7 +16,7 @@
 
   const API = 'https://api.fireflies.ai/graphql';
   const DELAY_MS = 6500; // deleteTranscript: limite de 10 por minuto
-  const LIMITE_FREE_MIN = 400; // plano Free: 400 minutos de armazenamento por equipe
+  let LIMITE_FREE_MIN = 400; // plano Free: 400 minutos de armazenamento por equipe
 
   function armazenamentoNaTela() {
     const texto = document.body.innerText || '';
