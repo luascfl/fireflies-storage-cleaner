@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fireflies - Apagar reuniões do meu armazenamento
 // @namespace    luascfl
-// @version      1.3.1
+// @version      1.4.0
 // @description  Lista as reuniões que você hospeda ou organiza no Fireflies, mostra a contagem e apaga uma a uma após confirmação, respeitando o limite de 10 exclusões por minuto da API.
 // @match        https://app.fireflies.ai/*
 // @grant        GM_setValue
@@ -140,8 +140,22 @@
 
     const meusMinutos = Math.round(minhas.reduce((soma, t) => soma + (t.duration || 0), 0));
     const acima = minutosAcimaDoLimiteNaTela();
+    if (acima === null) {
+      alert('Abra Settings, Account, onde aparece quantos minutos estão acima do limite, e clique no botão de novo. Assim o script apaga só o necessário e não mexe em reunião que não está pesando no armazenamento.');
+      return;
+    }
+    const alvo = acima + 30;
+    const ordenadas = [...minhas].sort((a, b) => new Date(a.date) - new Date(b.date));
+    const selecionadas = [];
+    let somaSelecionadas = 0;
+    for (const t of ordenadas) {
+      if (somaSelecionadas >= alvo) break;
+      selecionadas.push(t);
+      somaSelecionadas += t.duration || 0;
+    }
+    console.table(selecionadas.map((t) => ({ titulo: t.title, data: t.date, minutos: Math.round(t.duration || 0) })));
     const usado = acima === null ? null : LIMITE_FREE_MIN + acima;
-    const minutos = Math.ceil((minhas.length * DELAY_MS) / 60000);
+    const minutos = Math.ceil((selecionadas.length * DELAY_MS) / 60000);
     const ok = confirm(
       'Plano Free: ' + LIMITE_FREE_MIN + ' minutos de armazenamento por equipe.\n' +
         (acima === null
@@ -149,7 +163,7 @@
           : 'Na tela: ' + acima + ' minutos acima do limite, ou seja, cerca de ' + usado + ' minutos usados.\n') +
         'API: minutes_consumed seu ' + Math.round(minutosConsumidos || 0) + ' e da equipe (' + equipe.length + ' membros) ' + minutosEquipe + '. Isso é consumo acumulado, não é o armazenamento atual da tela.\n' +
         'Suas reuniões: ' + minhas.length + ' reuniões, cerca de ' + meusMinutos + ' minutos (host ou organizador: ' + meuEmail + '), de ' + total + ' visíveis.\n\n' +
-        'Apagar TODAS as suas para zerar a sua parte do armazenamento? Isso é permanente.\n' +
+        'Apagar só as ' + selecionadas.length + ' mais antigas, somando cerca de ' + Math.round(somaSelecionadas) + ' minutos, para cobrir os ' + acima + ' acima do limite com margem? As outras ' + (minhas.length - selecionadas.length) + ' ficam. Isso é permanente.\n' +
         'Leva cerca de ' + minutos + ' min pelo limite da API. A lista completa está no console (F12).'
     );
     if (!ok) return;
@@ -162,7 +176,7 @@
 
     let apagadas = 0;
     const falhas = [];
-    for (const t of minhas) {
+    for (const t of selecionadas) {
       try {
         await gql(
           apiKey,
@@ -170,7 +184,7 @@
           { id: t.id }
         );
         apagadas++;
-        console.log('[Fireflies] apagada', apagadas + '/' + minhas.length, t.title);
+        console.log('[Fireflies] apagada', apagadas + '/' + selecionadas.length, t.title);
       } catch (e) {
         falhas.push(t.title + ': ' + e.message);
         console.warn('[Fireflies] falha', t.title, e.message);
@@ -189,7 +203,7 @@
       console.warn('[Fireflies] não consegui conferir o restante', e.message);
     }
     alert(
-      'Pronto. Apagadas: ' + apagadas + ' de ' + minhas.length +
+      'Pronto. Apagadas: ' + apagadas + ' de ' + selecionadas.length + ' selecionadas' +
         (restantes === null ? '' : '\nReuniões suas restantes: ' + restantes + (restantes === 0 ? ' (sua parte do armazenamento zerada)' : '')) +
         (falhas.length ? '\nFalhas: ' + falhas.length + ' (detalhes no console)' : '') +
         '\nRecarregue a página para conferir o armazenamento.'
