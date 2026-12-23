@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fireflies - Apagar reuniões do meu armazenamento
 // @namespace    luascfl
-// @version      1.7.0
+// @version      1.8.0
 // @description  Lista as reuniões que você hospeda ou organiza no Fireflies, mostra a contagem e apaga uma a uma após confirmação, respeitando o limite de 10 exclusões por minuto da API.
 // @match        https://app.fireflies.ai/*
 // @grant        GM_setValue
@@ -208,6 +208,10 @@
       return;
     }
 
+    const progresso = document.createElement('div');
+    progresso.style.cssText = 'position:fixed;bottom:70px;right:20px;z-index:100000;background:#111;color:#fff;padding:12px 16px;border-radius:10px;font-family:sans-serif;font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,.35)';
+    progresso.textContent = 'Apagando 0 de ' + selecionadas.length + '... não feche a aba.';
+    document.body.appendChild(progresso);
     let apagadas = 0;
     const falhas = [];
     for (const t of selecionadas) {
@@ -219,6 +223,7 @@
         );
         apagadas++;
         console.log('[Fireflies] apagada', apagadas + '/' + selecionadas.length, t.title);
+        progresso.textContent = 'Apagando ' + apagadas + ' de ' + selecionadas.length + '... não feche a aba.';
       } catch (e) {
         falhas.push(t.title + ': ' + e.message);
         console.warn('[Fireflies] falha', t.title, e.message);
@@ -230,6 +235,7 @@
       await new Promise((r) => setTimeout(r, DELAY_MS));
     }
 
+    progresso.remove();
     let restantes = null;
     try {
       restantes = (await listarMinhas(apiKey)).minhas.length;
