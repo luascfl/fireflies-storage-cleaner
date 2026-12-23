@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fireflies - Apagar reuniões do meu armazenamento
 // @namespace    luascfl
-// @version      1.9.1
+// @version      2.0.0
 // @description  Lista as reuniões que você hospeda ou organiza no Fireflies, mostra a contagem e apaga uma a uma após confirmação, respeitando o limite de 10 exclusões por minuto da API.
 // @match        https://app.fireflies.ai/*
 // @grant        GM_setValue
@@ -17,6 +17,16 @@
   const API = 'https://api.fireflies.ai/graphql';
   const DELAY_MS = 6500; // deleteTranscript: limite de 10 por minuto
   const LIMITE_FREE_MIN = 400; // plano Free: 400 minutos de armazenamento por equipe
+
+  function armazenamentoNaTela() {
+    const texto = document.body.innerText || '';
+    const m = texto.match(/([\d.,]+)\s*\/\s*([\d.,]+)\s*k?\s*mins/i);
+    if (!m) return null;
+    const usado = parseFloat(m[1].replace(/,/g, ''));
+    let limite = parseFloat(m[2].replace(/,/g, ''));
+    if (/k\s*mins/i.test(m[0]) && limite < 100) limite *= 1000;
+    return { usado, limite, acima: Math.max(0, Math.round(usado - limite)) };
+  }
 
   function minutosAcimaDoLimiteNaTela() {
     const texto = document.body ? document.body.innerText : '';
@@ -195,7 +205,9 @@
     }
 
     const meusMinutos = Math.round(minhas.reduce((soma, t) => soma + (t.duration || 0), 0));
-    let acima = minutosAcimaDoLimiteNaTela();
+    const arm = armazenamentoNaTela();
+    if (arm) LIMITE_FREE_MIN = arm.limite;
+    let acima = arm ? arm.acima : minutosAcimaDoLimiteNaTela();
     if (acima === null) {
       const digitado = await pedirTexto(
         'Minutos acima do limite',
