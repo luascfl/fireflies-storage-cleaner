@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fireflies - Apagar reuniões do meu armazenamento
 // @namespace    luascfl
-// @version      1.2.0
+// @version      1.3.0
 // @description  Lista as reuniões que você hospeda ou organiza no Fireflies, mostra a contagem e apaga uma a uma após confirmação, respeitando o limite de 10 exclusões por minuto da API.
 // @match        https://app.fireflies.ai/*
 // @grant        GM_setValue
@@ -25,6 +25,41 @@
     return m ? parseFloat(m[1].replace(',', '.')) : null;
   }
 
+  function pedirTexto(titulo, rotulo, tipo) {
+    return new Promise((resolve) => {
+      const fundo = document.createElement('div');
+      fundo.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:100000;display:flex;align-items:center;justify-content:center';
+      const caixa = document.createElement('div');
+      caixa.style.cssText = 'background:#fff;color:#111;padding:20px;border-radius:12px;width:min(480px,90vw);font-family:sans-serif;box-shadow:0 8px 32px rgba(0,0,0,.35)';
+      const h = document.createElement('div');
+      h.textContent = titulo;
+      h.style.cssText = 'font-weight:700;margin-bottom:8px;white-space:pre-wrap';
+      const label = document.createElement('div');
+      label.textContent = rotulo;
+      label.style.cssText = 'font-size:13px;margin-bottom:8px;white-space:pre-wrap';
+      const input = document.createElement('input');
+      input.type = tipo || 'text';
+      input.style.cssText = 'width:100%;box-sizing:border-box;padding:10px;border:1px solid #ccc;border-radius:8px;margin-bottom:12px';
+      const linha = document.createElement('div');
+      linha.style.cssText = 'display:flex;gap:8px;justify-content:flex-end';
+      const cancelar = document.createElement('button');
+      cancelar.textContent = 'Cancelar';
+      const confirmar = document.createElement('button');
+      confirmar.textContent = 'Confirmar';
+      confirmar.style.cssText = 'background:#c0392b;color:#fff;border:none;padding:8px 16px;border-radius:8px;cursor:pointer;font-weight:600';
+      cancelar.style.cssText = 'background:#eee;border:none;padding:8px 16px;border-radius:8px;cursor:pointer';
+      function fechar(valor) { fundo.remove(); resolve(valor); }
+      cancelar.addEventListener('click', () => fechar(null));
+      confirmar.addEventListener('click', () => fechar(input.value));
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') fechar(input.value); });
+      linha.append(cancelar, confirmar);
+      caixa.append(h, label, input, linha);
+      fundo.appendChild(caixa);
+      document.body.appendChild(fundo);
+      input.focus();
+    });
+  }
+
   async function gql(apiKey, query, variables) {
     const res = await fetch(API, {
       method: 'POST',
@@ -41,11 +76,13 @@
     return json.data;
   }
 
-  function getApiKey() {
+  async function getApiKey() {
     let key = GM_getValue('fireflies_api_key', '');
     if (!key) {
-      key = prompt(
-        'Cole sua API key do Fireflies (Settings, Developer settings). Ela fica salva só no Tampermonkey, neste navegador.'
+      key = await pedirTexto(
+        'API key do Fireflies',
+        'Cole sua API key (Settings, Developer settings). Ela fica salva só no Tampermonkey, neste navegador.',
+        'password'
       );
       if (key) GM_setValue('fireflies_api_key', key.trim());
     }
@@ -81,7 +118,7 @@
   }
 
   async function apagarTodas() {
-    const apiKey = getApiKey();
+    const apiKey = await getApiKey();
     if (!apiKey) return;
 
     let info;
@@ -117,7 +154,7 @@
     );
     if (!ok) return;
 
-    const digitado = prompt('Para confirmar, digite APAGAR');
+    const digitado = await pedirTexto('Confirmar exclusão', 'Para confirmar, digite APAGAR');
     if (digitado !== 'APAGAR') {
       alert('Cancelado.');
       return;
@@ -159,8 +196,8 @@
     );
   }
 
-  function trocarApiKey() {
-    const key = prompt('Nova API key do Fireflies:');
+  async function trocarApiKey() {
+    const key = await pedirTexto('Nova API key do Fireflies', 'Cole a nova API key:', 'password');
     if (key) {
       GM_setValue('fireflies_api_key', key.trim());
       alert('API key atualizada.');
