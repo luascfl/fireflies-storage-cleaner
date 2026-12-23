@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fireflies - Apagar reuniões do meu armazenamento
 // @namespace    luascfl
-// @version      1.4.0
+// @version      1.5.0
 // @description  Lista as reuniões que você hospeda ou organiza no Fireflies, mostra a contagem e apaga uma a uma após confirmação, respeitando o limite de 10 exclusões por minuto da API.
 // @match        https://app.fireflies.ai/*
 // @grant        GM_setValue
@@ -144,7 +144,7 @@
       alert('Abra Settings, Account, onde aparece quantos minutos estão acima do limite, e clique no botão de novo. Assim o script apaga só o necessário e não mexe em reunião que não está pesando no armazenamento.');
       return;
     }
-    const alvo = acima + 30;
+    const alvo = LIMITE_FREE_MIN + acima;
     const ordenadas = [...minhas].sort((a, b) => new Date(a.date) - new Date(b.date));
     const selecionadas = [];
     let somaSelecionadas = 0;
@@ -163,7 +163,8 @@
           : 'Na tela: ' + acima + ' minutos acima do limite, ou seja, cerca de ' + usado + ' minutos usados.\n') +
         'API: minutes_consumed seu ' + Math.round(minutosConsumidos || 0) + ' e da equipe (' + equipe.length + ' membros) ' + minutosEquipe + '. Isso é consumo acumulado, não é o armazenamento atual da tela.\n' +
         'Suas reuniões: ' + minhas.length + ' reuniões, cerca de ' + meusMinutos + ' minutos (host ou organizador: ' + meuEmail + '), de ' + total + ' visíveis.\n\n' +
-        'Apagar só as ' + selecionadas.length + ' mais antigas, somando cerca de ' + Math.round(somaSelecionadas) + ' minutos, para cobrir os ' + acima + ' acima do limite com margem? As outras ' + (minhas.length - selecionadas.length) + ' ficam. Isso é permanente.\n' +
+        'ATENÇÃO: para zerar o armazenamento, o alvo é apagar ' + alvo + ' minutos (' + LIMITE_FREE_MIN + ' do limite + ' + acima + ' acima dele).\n' +
+        'Serão apagadas as ' + selecionadas.length + ' reuniões suas mais antigas, somando cerca de ' + Math.round(somaSelecionadas) + ' minutos. As outras ' + (minhas.length - selecionadas.length) + ' ficam e não serão tocadas. Isso é permanente e não tem volta.\n' +
         'Leva cerca de ' + minutos + ' min pelo limite da API. A lista completa está no console (F12).'
     );
     if (!ok) return;
