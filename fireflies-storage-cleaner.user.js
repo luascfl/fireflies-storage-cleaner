@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fireflies - Apagar reuniões do meu armazenamento
 // @namespace    luascfl
-// @version      1.5.1
+// @version      1.6.0
 // @description  Lista as reuniões que você hospeda ou organiza no Fireflies, mostra a contagem e apaga uma a uma após confirmação, respeitando o limite de 10 exclusões por minuto da API.
 // @match        https://app.fireflies.ai/*
 // @grant        GM_setValue
@@ -58,6 +58,14 @@
       document.body.appendChild(fundo);
       input.focus();
     });
+  }
+
+  function mostrarMensagem(titulo, texto) {
+    return pedirTexto(titulo, texto + '\n\nClique em Confirmar para fechar.').then(() => {});
+  }
+  async function confirmarAcao(titulo, texto) {
+    const r = await pedirTexto(titulo, texto + '\n\nDigite OK para continuar, ou Cancelar para desistir.');
+    return (r || '').trim().toUpperCase() === 'OK';
   }
 
   async function gql(apiKey, query, variables) {
@@ -125,7 +133,7 @@
     try {
       info = await listarMinhas(apiKey);
     } catch (e) {
-      alert('Erro ao listar reuniões: ' + e.message);
+      await mostrarMensagem('Fireflies', 'Erro ao listar reuniões: ' + e.message);
       return;
     }
 
@@ -134,14 +142,14 @@
     console.table(minhas.map((t) => ({ titulo: t.title, data: t.date, host: t.host_email })));
 
     if (!minhas.length) {
-      alert('Nenhuma reunião sua encontrada. Nada para apagar.');
+      await mostrarMensagem('Fireflies', 'Nenhuma reunião sua encontrada. Nada para apagar.');
       return;
     }
 
     const meusMinutos = Math.round(minhas.reduce((soma, t) => soma + (t.duration || 0), 0));
     const acima = minutosAcimaDoLimiteNaTela();
     if (acima === null) {
-      alert('Abra Settings, Account, onde aparece quantos minutos estão acima do limite, e clique no botão de novo. Assim o script apaga só o necessário e não mexe em reunião que não está pesando no armazenamento.');
+      await mostrarMensagem('Fireflies', 'Abra Settings, Account, onde aparece quantos minutos estão acima do limite, e clique no botão de novo. Assim o script apaga só o necessário e não mexe em reunião que não está pesando no armazenamento.');
       return;
     }
     const alvo = LIMITE_FREE_MIN + acima;
@@ -156,7 +164,7 @@
     console.table(selecionadas.map((t) => ({ titulo: t.title, data: t.date, minutos: Math.round(t.duration || 0) })));
     const usado = acima === null ? null : LIMITE_FREE_MIN + acima;
     const minutos = Math.ceil((selecionadas.length * DELAY_MS) / 60000);
-    const ok = confirm(
+    const ok = await confirmarAcao('Apagar reuniões',
       'Plano Free: ' + LIMITE_FREE_MIN + ' minutos de armazenamento por equipe.\n' +
         (acima === null
           ? 'Não achei na tela quantos minutos estão acima do limite. Abra Settings, Account para o script ler esse número.\n'
@@ -171,7 +179,7 @@
 
     const digitado = await pedirTexto('Confirmar exclusão', 'Para confirmar, digite APAGAR');
     if (digitado !== 'APAGAR') {
-      alert('Cancelado.');
+      await mostrarMensagem('Fireflies', 'Cancelado.');
       return;
     }
 
@@ -203,7 +211,7 @@
     } catch (e) {
       console.warn('[Fireflies] não consegui conferir o restante', e.message);
     }
-    alert(
+    await mostrarMensagem('Fireflies', 
       'Pronto. Apagadas: ' + apagadas + ' de ' + selecionadas.length + ' selecionadas' +
         (restantes === null ? '' : '\nReuniões suas restantes: ' + restantes + (restantes === 0 ? ' (sua parte do armazenamento zerada)' : '')) +
         (falhas.length ? '\nFalhas: ' + falhas.length + ' (detalhes no console)' : '') +
@@ -215,7 +223,7 @@
     const key = await pedirTexto('Nova API key do Fireflies', 'Cole a nova API key:', 'password');
     if (key) {
       GM_setValue('fireflies_api_key', key.trim());
-      alert('API key atualizada.');
+      await mostrarMensagem('Fireflies', 'API key atualizada.');
     }
   }
 
@@ -233,7 +241,7 @@
       await apagarTodas();
     } catch (e) {
       console.error('[Fireflies] erro', e);
-      alert('Erro no script: ' + e.message + '\nDetalhes no console (F12).');
+      await mostrarMensagem('Fireflies', 'Erro no script: ' + e.message + '\nDetalhes no console (F12).');
     } finally {
       btn.textContent = 'Apagar minhas reuniões';
       btn.disabled = false;
