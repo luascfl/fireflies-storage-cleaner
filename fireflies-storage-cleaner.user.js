@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fireflies - Apagar reuniões do meu armazenamento
 // @namespace    luascfl
-// @version      1.3.0
+// @version      1.3.1
 // @description  Lista as reuniões que você hospeda ou organiza no Fireflies, mostra a contagem e apaga uma a uma após confirmação, respeitando o limite de 10 exclusões por minuto da API.
 // @match        https://app.fireflies.ai/*
 // @grant        GM_setValue
@@ -147,7 +147,7 @@
         (acima === null
           ? 'Não achei na tela quantos minutos estão acima do limite. Abra Settings, Account para o script ler esse número.\n'
           : 'Na tela: ' + acima + ' minutos acima do limite, ou seja, cerca de ' + usado + ' minutos usados.\n') +
-        'API: você consumiu ' + Math.round(minutosConsumidos || 0) + ' minutos. Equipe (' + equipe.length + ' membros): ' + minutosEquipe + ' minutos consumidos.\n' +
+        'API: minutes_consumed seu ' + Math.round(minutosConsumidos || 0) + ' e da equipe (' + equipe.length + ' membros) ' + minutosEquipe + '. Isso é consumo acumulado, não é o armazenamento atual da tela.\n' +
         'Suas reuniões: ' + minhas.length + ' reuniões, cerca de ' + meusMinutos + ' minutos (host ou organizador: ' + meuEmail + '), de ' + total + ' visíveis.\n\n' +
         'Apagar TODAS as suas para zerar a sua parte do armazenamento? Isso é permanente.\n' +
         'Leva cerca de ' + minutos + ' min pelo limite da API. A lista completa está no console (F12).'
