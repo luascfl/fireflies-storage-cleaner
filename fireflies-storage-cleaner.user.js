@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fireflies - Apagar reuniões do meu armazenamento
 // @namespace    luascfl
-// @version      2.0.0
+// @version      2.1.0
 // @description  Lista as reuniões que você hospeda ou organiza no Fireflies, mostra a contagem e apaga uma a uma após confirmação, respeitando o limite de 10 exclusões por minuto da API.
 // @match        https://app.fireflies.ai/*
 // @grant        GM_setValue
@@ -49,7 +49,8 @@
       label.style.cssText = 'font-size:13px;margin-bottom:8px;white-space:pre-wrap';
       const input = document.createElement('input');
       input.type = tipo || 'text';
-      if (titulo === 'Minutos acima do limite') input.value = '113';
+      const sugestao = rotulo.match(/Sugestão[^:]*: (\d+) minutos/);
+      if (sugestao) input.value = sugestao[1];
       input.style.cssText = 'width:100%;box-sizing:border-box;padding:10px;border:1px solid #ccc;border-radius:8px;margin-bottom:12px';
       const linha = document.createElement('div');
       linha.style.cssText = 'display:flex;gap:8px;justify-content:flex-end';
@@ -206,19 +207,28 @@
 
     const meusMinutos = Math.round(minhas.reduce((soma, t) => soma + (t.duration || 0), 0));
     const arm = armazenamentoNaTela();
-    if (arm) LIMITE_FREE_MIN = arm.limite;
-    let acima = arm ? arm.acima : minutosAcimaDoLimiteNaTela();
-    if (acima === null) {
-      const digitado = await pedirTexto(
-        'Minutos acima do limite',
-        'Não achei esse número nesta tela. Ele aparece em Settings, Account. Digite quantos minutos estão acima do limite. Na última conferência eram 113.'
-      );
-      acima = parseInt(digitado, 10);
-      if (!Number.isFinite(acima) || acima < 0) {
-        await mostrarMensagem('Fireflies', 'Cancelado. Nada foi apagado.');
-        return;
-      }
+    const usadoSugerido = arm ? Math.round(arm.usado) : Math.round(minutosEquipe || 0);
+    const limiteSugerido = arm ? Math.round(arm.limite) : LIMITE_FREE_MIN;
+    const usadoDigitado = await pedirTexto(
+      'Armazenamento atual',
+      'Quantos minutos você tem usados hoje no armazenamento? Confira em Settings, Account. Sugestão pela tela e pela API: ' + usadoSugerido + ' minutos. Corrija se estiver diferente.'
+    );
+    const usado = parseInt(usadoDigitado, 10);
+    if (!Number.isFinite(usado) || usado < 0) {
+      await mostrarMensagem('Fireflies', 'Cancelado. Nada foi apagado.');
+      return;
     }
+    const limiteDigitado = await pedirTexto(
+      'Limite do plano',
+      'Qual é o limite total do seu plano em minutos? Sugestão: ' + limiteSugerido + ' minutos.'
+    );
+    const limite = parseInt(limiteDigitado, 10);
+    if (!Number.isFinite(limite) || limite <= 0) {
+      await mostrarMensagem('Fireflies', 'Cancelado. Nada foi apagado.');
+      return;
+    }
+    LIMITE_FREE_MIN = limite;
+    let acima = Math.max(0, usado - limite);
     const alvo = LIMITE_FREE_MIN + acima;
     const ordenadas = [...minhas].sort((a, b) => new Date(a.date) - new Date(b.date));
     const selecionadas = [];
@@ -229,7 +239,6 @@
       somaSelecionadas += t.duration || 0;
     }
     console.table(selecionadas.map((t) => ({ titulo: t.title, data: t.date, minutos: Math.round(t.duration || 0) })));
-    const usado = acima === null ? null : LIMITE_FREE_MIN + acima;
     const minutos = Math.ceil((selecionadas.length * DELAY_MS) / 60000);
     const ok = await confirmarAcao('Apagar reuniões',
       'Plano Free: ' + LIMITE_FREE_MIN + ' minutos de armazenamento por equipe.\n' +
@@ -238,7 +247,7 @@
           : 'Na tela: ' + acima + ' minutos acima do limite, ou seja, cerca de ' + usado + ' minutos usados.\n') +
         'API: minutes_consumed seu ' + Math.round(minutosConsumidos || 0) + ' e da equipe (' + equipe.length + ' membros) ' + minutosEquipe + '. Isso é consumo acumulado, não é o armazenamento atual da tela.\n' +
         'Suas reuniões: ' + minhas.length + ' reuniões, cerca de ' + meusMinutos + ' minutos (host ou organizador: ' + meuEmail + '), de ' + total + ' visíveis.\n\n' +
-        'ATENÇÃO: para zerar o armazenamento, o alvo é apagar ' + alvo + ' minutos (' + LIMITE_FREE_MIN + ' do limite + ' + acima + ' acima dele).\n' +
+        'ATENÇÃO: para zerar o armazenamento, o alvo é apagar ' + alvo + ' minutos, que é o seu uso atual informado. Limite do plano: ' + LIMITE_FREE_MIN + ' minutos. Acima do limite: ' + acima + ' minutos.\n' +
         'Serão apagadas as ' + selecionadas.length + ' reuniões suas mais antigas, somando cerca de ' + Math.round(somaSelecionadas) + ' minutos. As outras ' + (minhas.length - selecionadas.length) + ' ficam e não serão tocadas. Isso é permanente e não tem volta.\n' +
         'Leva cerca de ' + minutos + ' min pelo limite da API. A lista completa está no console (F12).'
     );
