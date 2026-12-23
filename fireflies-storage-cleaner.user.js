@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fireflies - Apagar reuniões do meu armazenamento
 // @namespace    luascfl
-// @version      1.6.0
+// @version      1.7.0
 // @description  Lista as reuniões que você hospeda ou organiza no Fireflies, mostra a contagem e apaga uma a uma após confirmação, respeitando o limite de 10 exclusões por minuto da API.
 // @match        https://app.fireflies.ai/*
 // @grant        GM_setValue
@@ -63,9 +63,34 @@
   function mostrarMensagem(titulo, texto) {
     return pedirTexto(titulo, texto + '\n\nClique em Confirmar para fechar.').then(() => {});
   }
-  async function confirmarAcao(titulo, texto) {
-    const r = await pedirTexto(titulo, texto + '\n\nDigite OK para continuar, ou Cancelar para desistir.');
-    return (r || '').trim().toUpperCase() === 'OK';
+  function confirmarAcao(titulo, texto) {
+    return new Promise((resolve) => {
+      const fundo = document.createElement('div');
+      fundo.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:100000;display:flex;align-items:center;justify-content:center';
+      const caixa = document.createElement('div');
+      caixa.style.cssText = 'background:#fff;color:#111;padding:20px;border-radius:12px;width:min(520px,92vw);font-family:sans-serif;box-shadow:0 8px 32px rgba(0,0,0,.35)';
+      const h = document.createElement('div');
+      h.textContent = titulo;
+      h.style.cssText = 'font-weight:700;margin-bottom:8px';
+      const corpo = document.createElement('div');
+      corpo.textContent = texto;
+      corpo.style.cssText = 'font-size:13px;margin-bottom:16px;white-space:pre-wrap';
+      const linha = document.createElement('div');
+      linha.style.cssText = 'display:flex;gap:8px;justify-content:flex-end';
+      const nao = document.createElement('button');
+      nao.textContent = 'Não, cancelar';
+      nao.style.cssText = 'background:#eee;border:none;padding:10px 16px;border-radius:8px;cursor:pointer';
+      const sim = document.createElement('button');
+      sim.textContent = 'Sim, apagar';
+      sim.style.cssText = 'background:#c0392b;color:#fff;border:none;padding:10px 16px;border-radius:8px;cursor:pointer;font-weight:700';
+      nao.addEventListener('click', () => { fundo.remove(); resolve(false); });
+      sim.addEventListener('click', () => { fundo.remove(); resolve(true); });
+      linha.append(nao, sim);
+      caixa.append(h, corpo, linha);
+      fundo.appendChild(caixa);
+      document.body.appendChild(fundo);
+      sim.focus();
+    });
   }
 
   async function gql(apiKey, query, variables) {
@@ -177,9 +202,9 @@
     );
     if (!ok) return;
 
-    const digitado = await pedirTexto('Confirmar exclusão', 'Para confirmar, digite APAGAR');
-    if (digitado !== 'APAGAR') {
-      await mostrarMensagem('Fireflies', 'Cancelado.');
+    const certeza = await confirmarAcao('Tem certeza?', 'Última confirmação. Apagar agora as reuniões selecionadas? Não tem volta.');
+    if (!certeza) {
+      await mostrarMensagem('Fireflies', 'Cancelado. Nada foi apagado.');
       return;
     }
 
