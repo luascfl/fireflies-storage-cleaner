@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fireflies - Apagar reuniões do meu armazenamento
 // @namespace    luascfl
-// @version      1.5.0
+// @version      1.5.1
 // @description  Lista as reuniões que você hospeda ou organiza no Fireflies, mostra a contagem e apaga uma a uma após confirmação, respeitando o limite de 10 exclusões por minuto da API.
 // @match        https://app.fireflies.ai/*
 // @grant        GM_setValue
@@ -226,6 +226,18 @@
   btn.textContent = 'Apagar minhas reuniões';
   btn.style.cssText =
     'position:fixed;bottom:20px;right:20px;z-index:99999;padding:10px 16px;border-radius:8px;border:none;background:#c0392b;color:#fff;font-weight:600;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3)';
-  btn.addEventListener('click', apagarTodas);
+  btn.addEventListener('click', async () => {
+    btn.textContent = 'Lendo suas reuniões...';
+    btn.disabled = true;
+    try {
+      await apagarTodas();
+    } catch (e) {
+      console.error('[Fireflies] erro', e);
+      alert('Erro no script: ' + e.message + '\nDetalhes no console (F12).');
+    } finally {
+      btn.textContent = 'Apagar minhas reuniões';
+      btn.disabled = false;
+    }
+  });
   document.body.appendChild(btn);
 })();
